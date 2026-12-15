@@ -1,7 +1,16 @@
+import type {Editor} from '@tiptap/core';
+import type {Labels} from './index.js';
 import {editLink} from './link.js';
 
 /** `label` keys the labels; `format` is the extension aria-pressed reports. Link and Clear formatting are actions. */
-const BUTTONS = [
+interface Button {
+    label: keyof Labels;
+    format?: string;
+    icon: string;
+    run: (editor: Editor, labels: Labels) => void;
+}
+
+const BUTTONS: Button[] = [
     {
         label: 'bold',
         format: 'bold',
@@ -39,7 +48,7 @@ const BUTTONS = [
 ];
 
 /** The only extensions whose markdown input rules run: no `# ` or `> ` for a format the toolbar can't make. */
-export const TOOLBAR_FORMATS = BUTTONS.flatMap(({format}) => format ?? []);
+export const TOOLBAR_FORMATS: string[] = BUTTONS.flatMap(({format}) => format ?? []);
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -56,7 +65,7 @@ const ICON_ATTRIBUTES = {
 };
 
 /** Built node by node, not from markup, so a Trusted Types policy has nothing to refuse. */
-function svgIcon(path) {
+function svgIcon(path: string): SVGSVGElement {
     const svg = document.createElementNS(SVG_NS, 'svg');
     const shape = document.createElementNS(SVG_NS, 'path');
 
@@ -67,14 +76,9 @@ function svgIcon(path) {
     return svg;
 }
 
-/**
- * @param {import('@tiptap/core').Editor} editor
- * @param {import('./index.js').Labels} labels
- * @return {HTMLDivElement}
- */
-export function toolbar(editor, labels) {
+export function toolbar(editor: Editor, labels: Labels): HTMLDivElement {
     const bar = document.createElement('div');
-    const formatButtons = [];
+    const formatButtons: {button: HTMLButtonElement, format: string}[] = [];
 
     bar.className = 'editors-rich-toolbar';
     bar.setAttribute('role', 'toolbar');
@@ -98,7 +102,7 @@ export function toolbar(editor, labels) {
         }
     }
 
-    const refresh = () => formatButtons.forEach(({button, format}) => {
+    const refresh = (): void => formatButtons.forEach(({button, format}) => {
         button.setAttribute('aria-pressed', String(editor.isActive(format)));
     });
 

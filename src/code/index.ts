@@ -6,17 +6,18 @@ import {takeOver, textboxAttributes} from '../shared/field.js';
 
 // Vite's convention for a page's CSP nonce. Browsers hide a nonce attribute from getAttribute once a CSP applies, so
 // the property is read first.
-const cspNonce = () => {
-    const meta = document.querySelector('meta[property="csp-nonce"]');
+const cspNonce = (): string => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]');
 
     return meta?.nonce || meta?.getAttribute('nonce') || '';
 };
 
-export function codeEditor(textarea) {
+/** Puts an HTML editor in the textarea's place; the hidden textarea stays the posted field and holds every edit. */
+export function codeEditor(textarea: HTMLTextAreaElement): void {
     // A disabled field is never posted: its editor takes no focus and no edits.
     const disabled = textarea.matches(':disabled');
 
-    const sync = () => {
+    const sync = (): void => {
         textarea.value = view.state.doc.toString();
     };
 

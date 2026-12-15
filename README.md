@@ -209,9 +209,14 @@ Vitest, set jsdom's `window`, `document`, `Node`, `HTMLElement`, `DOMParser`, `M
 `requestAnimationFrame` globals before importing the rich-text editor, because ProseMirror reads them at import. To
 drive its Link button, stub `window.prompt` and `window.alert`.
 
-Run this package's suite with `npm test`.
+`npm test` runs oxlint, the typecheck and this package's suite (Vitest on happy-dom). `npm run build` compiles `src`
+into `dist`.
 
 ## Upgrading
+
+### From 1.0
+
+Nothing to change.
 
 ### From @ismailnakkar/code-editor 3.x
 

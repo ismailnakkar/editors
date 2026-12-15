@@ -10,22 +10,22 @@ beforeEach(() => {
         </form>`;
 });
 
-const field = () => document.querySelector('textarea');
+const field = (): HTMLTextAreaElement => document.querySelector('textarea')!;
 
 /** Makes the editor on the page's textarea and returns its view: the package returns nothing. */
-const editor = () => {
+const editor = (): EditorView => {
     codeEditor(field());
 
-    return EditorView.findFromDOM(document.querySelector('.cm-editor'));
+    return EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
 };
 
-const submit = () => document.querySelector('form').dispatchEvent(new Event('submit', {cancelable: true}));
+const submit = (): boolean => document.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable: true}));
 
 describe('codeEditor', () => {
     it('puts an editor on the code in the textarea\'s place, named by its label', () => {
         expect(codeEditor(field())).toBeUndefined();
 
-        const view = EditorView.findFromDOM(document.querySelector('.cm-editor'));
+        const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
 
         expect(field().hidden).toBe(true);
         expect(field().nextElementSibling).toBe(view.dom);
@@ -40,7 +40,7 @@ describe('codeEditor', () => {
         view.dispatch({changes: {from: 0, to: view.state.doc.length, insert: '<div>new</div>'}});
 
         expect(field().value).toBe('<div>new</div>');
-        expect(new FormData(document.querySelector('form')).get('code')).toBe('<div>new</div>');
+        expect(new FormData(document.querySelector('form')!).get('code')).toBe('<div>new</div>');
     });
 
     it('writes the code into the textarea again on submit', () => {
@@ -55,7 +55,7 @@ describe('codeEditor', () => {
     it('is focused by a click on its label, which points at the hidden textarea', () => {
         const view = editor();
 
-        document.querySelector('label').click();
+        document.querySelector('label')!.click();
 
         expect(document.activeElement).toBe(view.contentDOM);
     });
@@ -90,7 +90,7 @@ describe('codeEditor', () => {
 
     it('leaves the focus where it is when the textarea is not focused', () => {
         document.body.insertAdjacentHTML('beforeend', '<input id="other">');
-        document.querySelector('#other').focus();
+        document.querySelector<HTMLInputElement>('#other')!.focus();
         const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
 
         editor();
@@ -118,7 +118,7 @@ describe('codeEditor', () => {
         codeEditor(field());
 
         expect(field().required).toBe(false);
-        expect(document.querySelector('form').checkValidity()).toBe(true);
+        expect(document.querySelector('form')!.checkValidity()).toBe(true);
     });
 
     it('takes the textarea\'s readonly and disabled states', () => {
@@ -146,7 +146,7 @@ describe('codeEditor', () => {
         const focus = vi.spyOn(view, 'focus');
 
         expect(view.contentDOM.getAttribute('aria-label')).toBe('Tag');
-        expect(document.querySelector('label').nextElementSibling).toBe(view.dom);
+        expect(document.querySelector('label')!.nextElementSibling).toBe(view.dom);
 
         view.contentDOM.click();
 
@@ -161,7 +161,7 @@ describe('codeEditor', () => {
             const view = editor();
 
             expect(view.state.facet(EditorView.cspNonce)).toBe('n0nce');
-            expect(document.head.querySelector('style').getAttribute('nonce')).toBe('n0nce');
+            expect(document.head.querySelector('style')!.getAttribute('nonce')).toBe('n0nce');
         } finally {
             meta.remove();
         }

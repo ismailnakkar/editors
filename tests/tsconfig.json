@@ -1,0 +1,9 @@
+{
+    "extends": "@ismailnakkar/dev-config/tsconfig.json",
+    "compilerOptions": {
+        // The tests run on Node 24: ES2023's toSorted(), and the stylesheets, README and package.json read from disk.
+        "lib": ["ES2023", "DOM", "DOM.Iterable"],
+        "types": ["node"]
+    },
+    "include": ["**/*.ts", "../vitest.config.ts", "../oxlint.config.ts"]
+}

@@ -3,8 +3,9 @@
  * keeps, no attribute it drops, no typed or pasted format the toolbar can't make, and links kept as written.
  */
 
+import type {Editor} from '@tiptap/core';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {richTextEditor} from '../../src/rich-text/index.js';
+import {richTextEditor, type RichTextOptions} from '../../src/rich-text/index.js';
 
 /** What the editor writes for every format: the toolbar's, then those only a stored body or a paste brings. */
 const EDITOR_BODY = '<p><strong>Bold</strong> and <em>italic</em>, '
@@ -31,16 +32,27 @@ const KEPT_HREFS = [
     'https://[::1]/', 'https://example.test/%E2%80%8B', 'www.example.com', './a:b', '?a:b', '#top',
 ];
 
-const editors = [];
+const editors: Editor[] = [];
 
 afterEach(() => editors.splice(0).forEach((editor) => editor.destroy()));
 
+/** A mounted field, and what drives it. */
+interface Field {
+    editor: Editor;
+    textarea: HTMLTextAreaElement;
+    button: (label: string) => HTMLButtonElement;
+    submit: () => boolean;
+}
+
+/** What the link prompt answers: a fixed answer, or one made from its message and default. */
+type Answer = string | ((message?: string, value?: string) => string | null);
+
 /** One field in a form, as an app's page holds it. */
-function mount(value, attributes = '', options = undefined) {
+function mount(value: string, attributes = '', options?: RichTextOptions): Field {
     document.body.innerHTML = '<form><label for="content">Content</label>'
         + `<textarea name="content" id="content"${attributes}></textarea></form>`;
 
-    const textarea = document.querySelector('textarea');
+    const textarea = document.querySelector('textarea')!;
     textarea.value = value;
 
     const editor = richTextEditor(textarea, options);
@@ -49,13 +61,13 @@ function mount(value, attributes = '', options = undefined) {
     return {
         editor,
         textarea,
-        button: (label) => document.querySelector(`.editors-rich-toolbar button[aria-label="${label}"]`),
-        submit: () => textarea.form.dispatchEvent(new Event('submit')),
+        button: (label) => document.querySelector<HTMLButtonElement>(`.editors-rich-toolbar button[aria-label="${label}"]`)!,
+        submit: () => textarea.form!.dispatchEvent(new Event('submit')),
     };
 }
 
 /** What the form posts once the editor has had the body. */
-function resave(value) {
+function resave(value: string): string {
     const {textarea, submit} = mount(value);
 
     submit();
@@ -64,7 +76,7 @@ function resave(value) {
 }
 
 /** What the form posts after `text` is typed into an empty field, one key at a time through the input rules; \n is Enter. */
-function typed(text) {
+function typed(text: string): string {
     const {editor, textarea} = mount('');
 
     for (const key of text) {
@@ -86,12 +98,12 @@ function typed(text) {
 }
 
 /** The markup with each element's attributes sorted, so two serialisations of the same DOM compare equal. */
-function canonical(html) {
+function canonical(html: string): string {
     const template = document.createElement('template');
     template.innerHTML = html;
 
     for (const element of template.content.querySelectorAll('*')) {
-        const attributes = Array.from(element.attributes, ({name, value}) => [name, value]).sort();
+        const attributes = Array.from(element.attributes, ({name, value}) => [name, value] as const).toSorted();
 
         attributes.forEach(([name]) => element.removeAttribute(name));
         attributes.forEach(([name, value]) => element.setAttribute(name, value));
@@ -101,7 +113,7 @@ function canonical(html) {
 }
 
 /** A stored body holding one link, built through the DOM so any href is written as the attribute holds it. */
-function linked(href) {
+function linked(href: string): string {
     const link = document.createElement('a');
 
     link.setAttribute('href', href);
@@ -111,7 +123,7 @@ function linked(href) {
 }
 
 /** The href of the link the form posts, or null without one. */
-function postedHref(posted) {
+function postedHref(posted: string): string | null {
     const template = document.createElement('template');
     template.innerHTML = posted;
 
@@ -119,18 +131,18 @@ function postedHref(posted) {
 }
 
 /** Answers the link prompt (a function gets its message and default) and returns what alert was told. */
-function answerPrompt(answer) {
-    const alerts = [];
+function answerPrompt(answer: Answer): string[] {
+    const alerts: string[] = [];
 
     // happy-dom has neither.
-    window.prompt = vi.fn((message, value) => typeof answer === 'function' ? answer(message, value) : answer);
-    window.alert = vi.fn((message) => alerts.push(message));
+    window.prompt = vi.fn((message?: string, value?: string) => typeof answer === 'function' ? answer(message, value) : answer);
+    window.alert = vi.fn((message?: string) => alerts.push(message!));
 
     return alerts;
 }
 
 /** Selects all of `body` and answers the Link button's prompt with `answer`. */
-function linkAll(answer, body = '<p>help</p>', options = undefined) {
+function linkAll(answer: Answer, body = '<p>help</p>', options?: RichTextOptions): Field & {alerts: string[]} {
     const field = mount(body, '', options);
     const alerts = answerPrompt(answer);
 
@@ -149,20 +161,20 @@ describe('the fields', () => {
             + '</form>';
 
         const fields = Array.from(document.querySelectorAll('textarea'));
-        const [en, fr, ar] = fields.map((field) => richTextEditor(field));
+        const [en, fr, ar] = fields.map((field) => richTextEditor(field)) as [Editor, Editor, Editor];
 
         editors.push(en, fr, ar);
 
         expect(document.querySelectorAll('.editors-rich')).toHaveLength(3);
-        expect(fields.every((field) => field.hidden && field.nextElementSibling.classList.contains('editors-rich'))).toBe(true);
+        expect(fields.every((field) => field.hidden && field.nextElementSibling!.classList.contains('editors-rich'))).toBe(true);
         expect([en, fr, ar].map((editor) => editor.view.dom.getAttribute('aria-label'))).toEqual(['Content', 'French', 'Arabic']);
 
         fr.commands.setContent('<p>bonjour</p>');
         fr.commands.selectAll();
-        fields[1].nextElementSibling.querySelector('button[aria-label="Bold"]').click();
+        fields[1]!.nextElementSibling!.querySelector<HTMLButtonElement>('button[aria-label="Bold"]')!.click();
         ar.commands.setContent('<p>مرحبا</p>');
 
-        const posted = new FormData(document.querySelector('form'));
+        const posted = new FormData(document.querySelector('form')!);
 
         expect(posted.get('content')).toBe('');
         expect(posted.get('translations[fr][content]')).toBe('<p><strong>bonjour</strong></p>');
@@ -183,7 +195,7 @@ describe('the fields', () => {
     it('is focused by a click on its label, which points at the hidden textarea', () => {
         const {editor} = mount('<p>text</p>');
 
-        document.querySelector('label').click();
+        document.querySelector('label')!.click();
 
         expect(document.activeElement).toBe(editor.view.dom);
     });
@@ -192,7 +204,7 @@ describe('the fields', () => {
         document.body.innerHTML = '<form><label for="content">Content</label>'
             + '<textarea name="content" id="content" aria-invalid="true"></textarea></form>';
 
-        const textarea = document.querySelector('textarea');
+        const textarea = document.querySelector('textarea')!;
         const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
 
         textarea.focus();
@@ -210,7 +222,7 @@ describe('the fields', () => {
         document.body.innerHTML = '<form><label for="content">Content</label>'
             + '<textarea name="content" id="content" readonly></textarea></form>';
 
-        const textarea = document.querySelector('textarea');
+        const textarea = document.querySelector('textarea')!;
 
         textarea.focus();
 
@@ -225,11 +237,11 @@ describe('the fields', () => {
         document.body.innerHTML = '<form><input name="title"><label for="content">Content</label>'
             + '<textarea name="content" id="content"></textarea></form>';
 
-        const title = document.querySelector('input');
+        const title = document.querySelector('input')!;
         const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
 
         title.focus();
-        editors.push(richTextEditor(document.querySelector('textarea')));
+        editors.push(richTextEditor(document.querySelector('textarea')!));
 
         expect(document.activeElement).toBe(title);
         expect(scroll).not.toHaveBeenCalled();
@@ -246,7 +258,7 @@ describe('the fields', () => {
     it('lifts required while it is the field, so an empty one does not block the submit unseen', () => {
         const {textarea} = mount('', ' required');
 
-        expect(textarea.form.checkValidity()).toBe(true);
+        expect(textarea.form!.checkValidity()).toBe(true);
     });
 
     it('is read-only for a readonly textarea and shut for a disabled one, toolbar included', () => {
@@ -255,9 +267,9 @@ describe('the fields', () => {
         expect(readOnly.isEditable).toBe(false);
         expect(readOnly.view.dom.getAttribute('aria-readonly')).toBe('true');
         expect(readOnly.view.dom.getAttribute('tabindex')).toBe('0');
-        expect(document.querySelector('.editors-rich-button').disabled).toBe(true);
+        expect(document.querySelector<HTMLButtonElement>('.editors-rich-button')!.disabled).toBe(true);
 
-        document.querySelector('label').click();
+        document.querySelector('label')!.click();
 
         expect(document.activeElement).toBe(readOnly.view.dom);
 
@@ -266,7 +278,7 @@ describe('the fields', () => {
         expect(disabled.view.dom.getAttribute('contenteditable')).toBe('false');
         expect(disabled.view.dom.getAttribute('aria-disabled')).toBe('true');
         expect(disabled.view.dom.hasAttribute('tabindex')).toBe(false);
-        expect(document.querySelector('.editors-rich-button').disabled).toBe(true);
+        expect(document.querySelector<HTMLButtonElement>('.editors-rich-button')!.disabled).toBe(true);
     });
 
     it('is named as a browser names the textarea: aria-labelledby, then aria-label, then its labels', () => {
@@ -282,21 +294,21 @@ describe('the fields', () => {
         document.body.innerHTML = '<form><label>Content <span aria-hidden="true">*</span><span hidden>hint</span>'
             + '<span class="sr-only">(required)</span><textarea name="content">&lt;p&gt;Hello&lt;/p&gt;</textarea></label></form>';
 
-        const label = document.querySelector('label');
-        const editor = richTextEditor(document.querySelector('textarea'));
+        const label = document.querySelector('label')!;
+        const editor = richTextEditor(document.querySelector('textarea')!);
         editors.push(editor);
         const focus = vi.spyOn(editor.view, 'focus');
 
         expect(editor.view.dom.getAttribute('aria-label')).toBe('Content (required)');
-        expect(label.nextElementSibling.classList).toContain('editors-rich');
+        expect(label.nextElementSibling!.classList).toContain('editors-rich');
 
         // Outside the label, a click in the editor is the editor's own.
-        editor.view.dom.querySelector('p').click();
-        document.querySelector('.editors-rich-button').click();
+        editor.view.dom.querySelector('p')!.click();
+        document.querySelector<HTMLButtonElement>('.editors-rich-button')!.click();
 
         expect(focus).not.toHaveBeenCalled();
 
-        label.querySelector('.sr-only').click();
+        label.querySelector<HTMLElement>('.sr-only')!.click();
 
         expect(focus).toHaveBeenCalled();
     });
@@ -305,7 +317,7 @@ describe('the fields', () => {
 describe('what it writes', () => {
     it('brings stored bodies back as semantic HTML without losing anything', () => {
         // Bodies as laravel-safe-html stored them under Quill: the seeder's, and the old normaliser's real lists.
-        const cases = [
+        const cases: [string, string][] = [
             ['<p>Each request is checked, then paid <strong>automatically</strong>.</p>',
                 '<p>Each request is checked, then paid <strong>automatically</strong>.</p>'],
             ['<p>From the <em>Referrals</em> page.</p>', '<p>From the <em>Referrals</em> page.</p>'],
@@ -343,7 +355,7 @@ describe('what it writes', () => {
 
     it('shows what laravel-safe-html stores, without the attributes it drops or forces', () => {
         // Each body, then what laravel-safe-html 0.3.0 stores for it (SafeHtml::clean, run on it).
-        const cases = [
+        const cases: [string, string][] = [
             ['<ol start="3" type="a"><li><p>step</p></li></ol>', '<ol><li><p>step</p></li></ol>'],
             ['<ol style="list-style-type: lower-alpha"><li><p>a</p></li></ol>', '<ol><li><p>a</p></li></ol>'],
             ['<p><a href="https://example.test" target="_self" rel="nofollow" class="x" title="T">x</a></p>',
@@ -394,7 +406,7 @@ describe('typing and pasting', () => {
 
     it('numbers a list typed from 3 as laravel-safe-html stores it: from 1', () => {
         expect(typed('3. step')).toBe('<ol><li><p>step</p></li></ol>');
-        expect(editors.at(-1).view.dom.querySelector('ol').attributes).toHaveLength(0);
+        expect(editors.at(-1)!.view.dom.querySelector('ol')!.attributes).toHaveLength(0);
     });
 
     it('keeps what laravel-safe-html keeps from a paste and flattens the rest', () => {
@@ -420,17 +432,17 @@ describe('typing and pasting', () => {
 describe('the toolbar', () => {
     it('drives the editor and reports its state', () => {
         const {textarea, button} = mount('<p>text</p>');
-        const bar = document.querySelector('.editors-rich-toolbar');
+        const bar = document.querySelector('.editors-rich-toolbar')!;
 
         expect(bar.getAttribute('role')).toBe('toolbar');
         expect(bar.getAttribute('aria-label')).toBe('Formatting');
 
         for (const label of ['Bold', 'Italic', 'Numbered list', 'Bulleted list', 'Link', 'Clear formatting']) {
             expect(button(label).type, `${label} must not submit the form`).toBe('button');
-            expect(button(label).querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+            expect(button(label).querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
         }
 
-        editors[0].commands.selectAll();
+        editors[0]!.commands.selectAll();
         button('Bold').click();
         button('Bulleted list').click();
 
@@ -452,7 +464,7 @@ describe('the toolbar', () => {
             labels: {toolbar: 'Mise en forme', bold: 'Gras', linkPrompt: 'Adresse du lien', linkRefused: 'Lien refusé'},
         });
 
-        expect(document.querySelector('.editors-rich-toolbar').getAttribute('aria-label')).toBe('Mise en forme');
+        expect(document.querySelector('.editors-rich-toolbar')!.getAttribute('aria-label')).toBe('Mise en forme');
         expect(button('Gras').title).toBe('Gras');
         expect(button('Italic')).not.toBeNull();
         expect(window.prompt).toHaveBeenCalledWith('Adresse du lien', '');
@@ -465,7 +477,7 @@ describe('the toolbar', () => {
         });
 
         expect(button('Bold').title).toBe('Bold');
-        expect(window.prompt.mock.calls[0][0]).toMatch(/^Link address/);
+        expect(vi.mocked(window.prompt).mock.calls[0]![0]).toMatch(/^Link address/);
         expect(alerts[0]).toMatch(/^This address can't be kept as a link/);
     });
 });
@@ -504,7 +516,7 @@ describe('links', () => {
 
     it('accepts the relative links laravel-safe-html keeps, and never refuses its own default', () => {
         const {editor, textarea, button} = mount('<p><a href="/member/files">files</a> and more</p>');
-        const alerts = answerPrompt((message, value) => value);
+        const alerts = answerPrompt((message, value) => value ?? null);
 
         editor.commands.setTextSelection(3);
         button('Link').click();

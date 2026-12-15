@@ -5,25 +5,33 @@
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {EditorView} from 'codemirror';
+import type {Editor} from '@tiptap/core';
 import {codeEditor} from '../../src/code/index.js';
 import {richTextEditor} from '../../src/rich-text/index.js';
 import {takeOver, textboxAttributes} from '../../src/shared/field.js';
 
-const editors = [];
+const editors: (EditorView | Editor)[] = [];
 
 afterEach(() => editors.splice(0).forEach((editor) => editor.destroy()));
 
 /** The element an editor was put after: a wrapping label, or the textarea itself. */
-const anchor = (textarea) => textarea.closest('label') ?? textarea;
+const anchor = (textarea: HTMLTextAreaElement): Element => textarea.closest('label') ?? textarea;
 
-/** Each engine as the cases see it: its textbox, its frame, and whether its engine refuses edits. */
-const ENGINES = [
+/** An engine as the cases see it: its textbox, its frame, and whether its engine refuses edits. */
+interface Engine {
+    textbox: HTMLElement;
+    frame: Element | null;
+    text: () => string;
+    readOnly: () => boolean;
+}
+
+const ENGINES: {name: string, make: (textarea: HTMLTextAreaElement) => Engine}[] = [
     {
         name: 'code',
         make(textarea) {
             codeEditor(textarea);
 
-            const view = EditorView.findFromDOM(anchor(textarea).nextElementSibling);
+            const view = EditorView.findFromDOM(anchor(textarea).nextElementSibling as HTMLElement)!;
 
             editors.push(view);
 
@@ -54,11 +62,11 @@ const ENGINES = [
 
 describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
     /** One field in a form, as an app's page holds it. */
-    function mount(attributes = '', value = 'text') {
+    function mount(attributes = '', value = 'text'): Engine & {textarea: HTMLTextAreaElement} {
         document.body.innerHTML = '<form><label for="field">Content</label>'
             + `<textarea id="field" name="content"${attributes}></textarea></form>`;
 
-        const textarea = document.querySelector('textarea');
+        const textarea = document.querySelector('textarea')!;
         textarea.value = value;
 
         return {textarea, ...make(textarea)};
@@ -72,18 +80,18 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
         expect(text()).toBe('text');
 
         textarea.value = 'stale';
-        textarea.form.dispatchEvent(new Event('submit', {cancelable: true}));
+        textarea.form!.dispatchEvent(new Event('submit', {cancelable: true}));
 
         expect(textarea.value).not.toBe('stale');
-        expect(new FormData(textarea.form).get('content')).toBe(textarea.value);
+        expect(new FormData(textarea.form!).get('content')).toBe(textarea.value);
     });
 
     it('goes after a label that wraps the textarea, named by its text without the field or hidden markers', () => {
         document.body.innerHTML = '<form><label>Content <span aria-hidden="true">*</span><span hidden>hint</span>'
             + '<span class="sr-only">(required)</span><textarea name="content"></textarea></label></form>';
 
-        const label = document.querySelector('label');
-        const {textbox, frame} = make(document.querySelector('textarea'));
+        const label = document.querySelector('label')!;
+        const {textbox, frame} = make(document.querySelector('textarea')!);
 
         expect(label.nextElementSibling).toBe(frame);
         expect(label.contains(frame)).toBe(false);
@@ -101,7 +109,7 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
 
         document.body.innerHTML = '<textarea></textarea>';
 
-        expect(make(document.querySelector('textarea')).textbox.hasAttribute('aria-label')).toBe(false);
+        expect(make(document.querySelector('textarea')!).textbox.hasAttribute('aria-label')).toBe(false);
     });
 
     it('takes the hint, error and required state, and lifts required so an empty one does not block the submit', () => {
@@ -111,7 +119,7 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
         expect(textbox.getAttribute('aria-invalid')).toBe('true');
         expect(textbox.getAttribute('aria-required')).toBe('true');
         expect(textarea.required).toBe(false);
-        expect(textarea.form.checkValidity()).toBe(true);
+        expect(textarea.form!.checkValidity()).toBe(true);
     });
 
     it('is a multi-line textbox in the textarea\'s direction and language', () => {
@@ -132,7 +140,7 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
     it('is focused by a click on its label, which points at the hidden textarea', () => {
         const {textbox} = mount();
 
-        document.querySelector('label').click();
+        document.querySelector('label')!.click();
 
         expect(document.activeElement).toBe(textbox);
     });
@@ -141,7 +149,7 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
         document.body.innerHTML = '<form><label for="field">Content</label>'
             + '<textarea id="field" name="content" aria-invalid="true"></textarea></form>';
 
-        const textarea = document.querySelector('textarea');
+        const textarea = document.querySelector('textarea')!;
         const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
 
         textarea.focus();
@@ -157,11 +165,11 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
         document.body.innerHTML = '<form><input name="title"><label for="field">Content</label>'
             + '<textarea id="field" name="content"></textarea></form>';
 
-        const title = document.querySelector('input');
+        const title = document.querySelector('input')!;
         const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
 
         title.focus();
-        make(document.querySelector('textarea'));
+        make(document.querySelector('textarea')!);
 
         expect(document.activeElement).toBe(title);
         expect(scroll).not.toHaveBeenCalled();
@@ -174,7 +182,7 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
         expect(textbox.getAttribute('aria-readonly')).toBe('true');
         expect(textbox.hasAttribute('aria-disabled')).toBe(false);
 
-        document.querySelector('label').click();
+        document.querySelector('label')!.click();
 
         expect(document.activeElement).toBe(textbox);
     });
@@ -182,7 +190,7 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
     it('takes the focus of a focused readonly textarea', () => {
         document.body.innerHTML = '<textarea readonly></textarea>';
 
-        const textarea = document.querySelector('textarea');
+        const textarea = document.querySelector('textarea')!;
 
         textarea.focus();
 
@@ -195,7 +203,7 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
     it('is shut for a disabled textarea: neither editable nor focusable', () => {
         document.body.innerHTML = '<textarea disabled readonly></textarea>';
 
-        const {textbox, readOnly} = make(document.querySelector('textarea'));
+        const {textbox, readOnly} = make(document.querySelector('textarea')!);
 
         expect(readOnly()).toBe(true);
         expect(textbox.getAttribute('contenteditable')).toBe('false');
@@ -204,13 +212,14 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
     });
 });
 
+/** The page's one textarea, once `html` is the page. */
+const textarea = (html: string): HTMLTextAreaElement => {
+    document.body.innerHTML = html;
+
+    return document.querySelector('textarea')!;
+};
+
 describe('textboxAttributes', () => {
-    const textarea = (html) => {
-        document.body.innerHTML = html;
-
-        return document.querySelector('textarea');
-    };
-
     it('describes the textarea once, as the textbox that stands in for it', () => {
         expect(textboxAttributes(textarea('<label for="f">Body</label>'
             + '<textarea id="f" required readonly dir="rtl" lang="ar" aria-describedby="hint" class="x"></textarea>')))
@@ -242,7 +251,7 @@ describe('takeOver', () => {
         const page = document.implementation.createHTMLDocument('');
         page.body.innerHTML = '<textarea></textarea>';
 
-        const field = page.querySelector('textarea');
+        const field = page.querySelector('textarea')!;
         const editor = page.createElement('div');
         const focus = vi.fn();
 
