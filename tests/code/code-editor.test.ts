@@ -99,6 +99,15 @@ describe('codeEditor', () => {
         expect(scroll).not.toHaveBeenCalled();
     });
 
+    it('keeps its text named as the hidden textarea\'s focus proxy through edits', () => {
+        const view = editor();
+
+        view.dispatch({changes: {from: 0, insert: '<p>'}});
+
+        expect(view.contentDOM.id).toBe('f-code-editor');
+        expect(document.getElementById(field().dataset.focusProxy!)).toBe(view.contentDOM);
+    });
+
     it('takes the hint, error and required state the textarea carries', () => {
         field().setAttribute('aria-describedby', 'f-code-error');
         field().setAttribute('aria-invalid', 'true');

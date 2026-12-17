@@ -247,6 +247,21 @@ describe('the fields', () => {
         expect(scroll).not.toHaveBeenCalled();
     });
 
+    it('keeps its text named as the focus proxy through edits, and drops the proxy when it is destroyed', () => {
+        const {editor, textarea} = mount('<p>text</p>', ' aria-invalid="true"');
+
+        editor.commands.setContent('<p>edited</p>');
+        editor.setEditable(false);
+        editor.setEditable(true);
+
+        expect(editor.view.dom.id).toBe('content-editor');
+        expect(document.getElementById(textarea.dataset.focusProxy!)).toBe(editor.view.dom);
+
+        editor.destroy();
+
+        expect(textarea.hasAttribute('data-focus-proxy')).toBe(false);
+    });
+
     it('takes the hint, error and required state the textarea carries', () => {
         const {editor} = mount('', ' required aria-describedby="content-hint content-error" aria-invalid="true"');
 

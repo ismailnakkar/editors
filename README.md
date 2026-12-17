@@ -58,6 +58,12 @@ The textarea is read once, when the editor is made:
 - `dir` and `lang` carry over to the text, so an Arabic field on a left-to-right page is typed right to left.
 - A focused textarea, such as a refused field a script focused on load, hands its focus to the text, and the editor
   is centred on the screen. Otherwise the editor takes no focus.
+- The text gets an id, and the hidden textarea's `data-focus-proxy` names it, so
+  [@ismailnakkar/ui-behaviours](https://github.com/ismailnakkar/ui-behaviours) 5.5 focuses the text when an
+  error-summary link or its on-load focus of a refused field targets the textarea. Keep the textarea's `id`, so the
+  summary's link has a target. The text's id is `{textarea id}-editor`; when the textarea has no id, or another
+  element already holds that one, it is the next free `editors-text-{n}`. The rich-text editor's `editor.destroy()`
+  removes the attribute; the code editor has no teardown, so it stays for the page's life.
 
 ## Code editor
 
@@ -213,6 +219,12 @@ drive its Link button, stub `window.prompt` and `window.alert`.
 into `dist`.
 
 ## Upgrading
+
+### From 1.1
+
+Nothing to change: require `^1.2.0`, with @ismailnakkar/ui-behaviours `^5.5.0`, to have an error-summary link or the
+on-load focus that targets the textarea reach the editor. The editor's text now has an `id`, `{textarea id}-editor`
+(a made `editors-text-{n}` if another element holds it).
 
 ### From 1.0
 

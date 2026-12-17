@@ -8,7 +8,7 @@ import {EditorView} from 'codemirror';
 import type {Editor} from '@tiptap/core';
 import {codeEditor} from '../../src/code/index.js';
 import {richTextEditor} from '../../src/rich-text/index.js';
-import {takeOver, textboxAttributes} from '../../src/shared/field.js';
+import {proxyFocus, takeOver, textboxAttributes, textId} from '../../src/shared/field.js';
 
 const editors: (EditorView | Editor)[] = [];
 
@@ -199,6 +199,44 @@ describe.each(ENGINES)('the $name editor in a textarea\'s place', ({make}) => {
         expect(document.activeElement).toBe(textbox);
     });
 
+    it('names its text as the hidden textarea\'s focus proxy, so a script focusing the field reaches the text', () => {
+        const {textarea, textbox} = mount(' aria-invalid="true"');
+
+        expect(textbox.id).toBe('field-editor');
+        expect(textarea.dataset.focusProxy).toBe('field-editor');
+
+        // What @ismailnakkar/ui-behaviours does with it: the proxy takes the focus the hidden textarea can't.
+        document.getElementById(textarea.dataset.focusProxy!)!.focus();
+
+        expect(document.activeElement).toBe(textbox);
+    });
+
+    it('gives the text of each textarea without an id an id of its own', () => {
+        document.body.innerHTML = '<form><textarea name="a"></textarea><textarea name="b"></textarea></form>';
+
+        const textareas = Array.from(document.querySelectorAll('textarea'));
+        const textboxes = textareas.map((textarea) => make(textarea).textbox);
+
+        expect(textboxes[0]!.id).toMatch(/^editors-text-\d+$/);
+        expect(textboxes[1]!.id).toMatch(/^editors-text-\d+$/);
+        expect(textboxes[0]!.id).not.toBe(textboxes[1]!.id);
+        expect(textareas.map((textarea) => document.getElementById(textarea.dataset.focusProxy!)))
+            .toEqual(textboxes);
+    });
+
+    it('takes a made id when another element holds {textarea id}-editor', () => {
+        document.body.innerHTML = '<form><textarea id="a-editor"></textarea><textarea id="a"></textarea></form>';
+
+        const textareas = Array.from(document.querySelectorAll('textarea'));
+        const textboxes = textareas.map((textarea) => make(textarea).textbox);
+
+        expect(textboxes[0]!.id).toBe('a-editor-editor');
+        expect(textboxes[1]!.id).toMatch(/^editors-text-\d+$/);
+        expect(document.querySelectorAll('[id="a-editor"]')).toHaveLength(1);
+        expect(textareas.map((textarea) => document.getElementById(textarea.dataset.focusProxy!)))
+            .toEqual(textboxes);
+    });
+
     // A disabled <fieldset> shuts it through the same :disabled match, which happy-dom leaves unmatched.
     it('is shut for a disabled textarea: neither editable nor focusable', () => {
         document.body.innerHTML = '<textarea disabled readonly></textarea>';
@@ -264,5 +302,46 @@ describe('takeOver', () => {
         expect(field.nextElementSibling).toBe(editor);
         expect(focus).toHaveBeenCalledOnce();
         expect(editor.scrollIntoView).toHaveBeenCalledExactlyOnceWith({block: 'center'});
+    });
+});
+
+describe('textId', () => {
+    it('is {textarea id}-editor while no element holds it, else the next made id', () => {
+        expect(textId(textarea('<textarea id="f"></textarea>'))).toBe('f-editor');
+
+        const held = textarea('<textarea id="f"></textarea><p id="f-editor"></p>');
+        const first = textId(held);
+
+        expect(first).toMatch(/^editors-text-\d+$/);
+        expect(textId(held)).not.toBe(first);
+    });
+
+    it('skips a made id another element holds', () => {
+        const field = textarea('<textarea></textarea>');
+        const next = Number(textId(field).split('-').pop()) + 1;
+
+        document.body.insertAdjacentHTML('beforeend', `<p id="editors-text-${next}"></p>`);
+
+        expect(textId(field)).toBe(`editors-text-${next + 1}`);
+    });
+});
+
+describe('proxyFocus', () => {
+    it('names the text on the textarea, and its teardown removes the name it set, not one set since', () => {
+        const field = textarea('<textarea></textarea>');
+        const release = proxyFocus(field, 'text');
+
+        expect(field.getAttribute('data-focus-proxy')).toBe('text');
+
+        release();
+
+        expect(field.hasAttribute('data-focus-proxy')).toBe(false);
+
+        const stale = proxyFocus(field, 'old');
+
+        field.dataset.focusProxy = 'new';
+        stale();
+
+        expect(field.dataset.focusProxy).toBe('new');
     });
 });

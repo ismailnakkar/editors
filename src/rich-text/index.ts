@@ -1,5 +1,5 @@
 import {Editor} from '@tiptap/core';
-import {takeOver, textboxAttributes} from '../shared/field.js';
+import {proxyFocus, takeOver, textboxAttributes, textId} from '../shared/field.js';
 import {EXTENSIONS} from './schema.js';
 import {TOOLBAR_FORMATS, toolbar} from './toolbar.js';
 
@@ -36,12 +36,16 @@ const LABELS: Labels = {
     linkRefused: 'This address can\'t be kept as a link. Start it with http://, https://, mailto: or /.',
 };
 
-/** Puts a rich-text editor in the textarea's place; the hidden textarea stays the posted field and holds its HTML. */
+/**
+ * Puts a rich-text editor in the textarea's place; the hidden textarea stays the posted field and holds its HTML, and
+ * its `data-focus-proxy` names the editor's text until `editor.destroy()`.
+ */
 export function richTextEditor(textarea: HTMLTextAreaElement, {labels = {}}: RichTextOptions = {}): Editor {
     // A label left undefined or null, as a missing translation is, keeps its default.
     const wording = Object.fromEntries(Object.entries(LABELS)
         .map(([key, text]) => [key, labels[key as keyof Labels] ?? text])) as Labels;
     const host = document.createElement('div');
+    const id = textId(textarea);
 
     host.className = 'editors-rich';
 
@@ -54,7 +58,7 @@ export function richTextEditor(textarea: HTMLTextAreaElement, {labels = {}}: Ric
         // Off, or a pasted URL becomes a link nobody made.
         enablePasteRules: false,
         content: textarea.value,
-        editorProps: {attributes: {...textboxAttributes(textarea), class: 'editors-rich-content'}},
+        editorProps: {attributes: {...textboxAttributes(textarea), id, class: 'editors-rich-content'}},
     });
 
     const sync = (): void => {
@@ -67,6 +71,7 @@ export function richTextEditor(textarea: HTMLTextAreaElement, {labels = {}}: Ric
     // ProseMirror focuses only an editable view, without scrolling; a read-only one takes focus as a plain element.
     const focus = (): void => (editor.isEditable ? editor.view.focus() : editor.view.dom.focus({preventScroll: true}));
     takeOver(textarea, host, {focus, sync});
+    editor.on('destroy', proxyFocus(textarea, id));
 
     return editor;
 }

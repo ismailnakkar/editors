@@ -2,7 +2,7 @@ import {basicSetup, EditorView} from 'codemirror';
 import {EditorState} from '@codemirror/state';
 import {html} from '@codemirror/lang-html';
 import {oneDark} from '@codemirror/theme-one-dark';
-import {takeOver, textboxAttributes} from '../shared/field.js';
+import {proxyFocus, takeOver, textboxAttributes, textId} from '../shared/field.js';
 
 // Vite's convention for a page's CSP nonce. Browsers hide a nonce attribute from getAttribute once a CSP applies, so
 // the property is read first.
@@ -12,10 +12,14 @@ const cspNonce = (): string => {
     return meta?.nonce || meta?.getAttribute('nonce') || '';
 };
 
-/** Puts an HTML editor in the textarea's place; the hidden textarea stays the posted field and holds every edit. */
+/**
+ * Puts an HTML editor in the textarea's place; the hidden textarea stays the posted field and holds every edit, and
+ * its `data-focus-proxy` names the editor's text. There is no teardown, so the attribute stays for the page's life.
+ */
 export function codeEditor(textarea: HTMLTextAreaElement): void {
     // A disabled field is never posted: its editor takes no focus and no edits.
     const disabled = textarea.matches(':disabled');
+    const id = textId(textarea);
 
     const sync = (): void => {
         textarea.value = view.state.doc.toString();
@@ -31,7 +35,7 @@ export function codeEditor(textarea: HTMLTextAreaElement): void {
             EditorView.cspNonce.of(cspNonce()),
             // style.css draws the frame on this class.
             EditorView.editorAttributes.of({class: 'editors-code'}),
-            EditorView.contentAttributes.of(textboxAttributes(textarea)),
+            EditorView.contentAttributes.of({...textboxAttributes(textarea), id}),
             // Matches the aria-readonly the textbox takes from the textarea; CodeMirror sets it from this too.
             EditorState.readOnly.of(disabled || textarea.readOnly),
             EditorView.editable.of(!disabled),
@@ -45,4 +49,5 @@ export function codeEditor(textarea: HTMLTextAreaElement): void {
 
     // view.focus() focuses the text with preventScroll.
     takeOver(textarea, view.dom, {focus: () => view.focus(), sync});
+    proxyFocus(textarea, id);
 }

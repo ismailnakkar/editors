@@ -80,3 +80,40 @@ export function takeOver(textarea: HTMLTextAreaElement, editor: HTMLElement, {fo
         editor.scrollIntoView({block: 'center'});
     }
 }
+
+/**
+ * Counts the ids made for a text whose textarea has no id, or whose `{textarea id}-editor` another element holds, so
+ * no two editors on a page share one.
+ */
+let madeIds = 0;
+
+/**
+ * The id the editor's text takes: `{textarea id}-editor`, or the next `editors-text-{n}` when the textarea has no id or
+ * another element in its document already holds that one. Read before the editor is mounted, so the text never clashes
+ * with itself.
+ */
+export function textId(textarea: HTMLTextAreaElement): string {
+    const document = textarea.ownerDocument;
+    let id = textarea.id ? `${textarea.id}-editor` : '';
+
+    while (id === '' || document.getElementById(id) !== null) {
+        id = `editors-text-${++madeIds}`;
+    }
+
+    return id;
+}
+
+/**
+ * Names the editor's text, by its id, in the hidden textarea's `data-focus-proxy`, so a script that focuses the
+ * textarea (@ismailnakkar/ui-behaviours' error-summary link, a refused field focused on load) focuses the text in its
+ * place. Returns the teardown: it removes the attribute, unless something else has renamed it since.
+ */
+export function proxyFocus(textarea: HTMLTextAreaElement, id: string): () => void {
+    textarea.dataset.focusProxy = id;
+
+    return () => {
+        if (textarea.dataset.focusProxy === id) {
+            delete textarea.dataset.focusProxy;
+        }
+    };
+}
