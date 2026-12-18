@@ -3,7 +3,7 @@ import {proxyFocus, takeOver, textboxAttributes, textId} from '../shared/field.j
 import {EXTENSIONS} from './schema.js';
 import {TOOLBAR_FORMATS, toolbar} from './toolbar.js';
 
-/** The toolbar's name, each button's, and the Link button's dialog texts. */
+/** The toolbar's name, each button's, and the Link button's dialog texts: the app's wording, every one required. */
 export interface Labels {
     toolbar: string;
     bold: string;
@@ -19,31 +19,39 @@ export interface Labels {
 }
 
 export interface RichTextOptions {
-    /** Merged over the English defaults: one left out, undefined or null keeps its default. */
-    labels?: {[Key in keyof Labels]?: string | null};
+    labels: Labels;
 }
 
-/** English defaults; the app passes its own wording. */
-const LABELS: Labels = {
-    toolbar: 'Formatting',
-    bold: 'Bold',
-    italic: 'Italic',
-    orderedList: 'Numbered list',
-    bulletList: 'Bulleted list',
-    link: 'Link',
-    clearFormatting: 'Clear formatting',
-    linkPrompt: 'Link address: http://, https://, mailto: or a path on this site. Leave it empty to remove the link.',
-    linkRefused: 'This address can\'t be kept as a link. Start it with http://, https://, mailto: or /.',
-};
+/** Every label's name: wording read from a lang file is typed only by a cast, so each is checked at run time. */
+const LABEL_NAMES = Object.keys({
+    toolbar: true,
+    bold: true,
+    italic: true,
+    orderedList: true,
+    bulletList: true,
+    link: true,
+    clearFormatting: true,
+    linkPrompt: true,
+    linkRefused: true,
+} satisfies Record<keyof Labels, true>) as (keyof Labels)[];
+
+/** Refuses wording that lacks a label, or leaves one empty, rather than name a button "undefined" or nothing. */
+function worded(labels: Labels): Labels {
+    const missing = LABEL_NAMES.filter((name) => typeof labels[name] !== 'string' || labels[name].trim() === '');
+
+    if (missing.length > 0) {
+        throw new TypeError(`richTextEditor() needs every label; missing or empty: ${missing.join(', ')}.`);
+    }
+
+    return labels;
+}
 
 /**
  * Puts a rich-text editor in the textarea's place; the hidden textarea stays the posted field and holds its HTML, and
  * its `data-focus-proxy` names the editor's text until `editor.destroy()`.
  */
-export function richTextEditor(textarea: HTMLTextAreaElement, {labels = {}}: RichTextOptions = {}): Editor {
-    // A label left undefined or null, as a missing translation is, keeps its default.
-    const wording = Object.fromEntries(Object.entries(LABELS)
-        .map(([key, text]) => [key, labels[key as keyof Labels] ?? text])) as Labels;
+export function richTextEditor(textarea: HTMLTextAreaElement, {labels}: RichTextOptions): Editor {
+    const wording = worded(labels);
     const host = document.createElement('div');
     const id = textId(textarea);
 

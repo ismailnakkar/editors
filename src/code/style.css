@@ -9,6 +9,7 @@
     --editors-disabled-opacity: .6;
     --editors-code-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --editors-code-min-height: 16em;
+    --editors-code-max-height: 600px;
 }
 
 /* Compounded with .cm-editor to outrank CodeMirror's theme by specificity, whatever order the stylesheets load in. */
@@ -34,7 +35,7 @@
 
 /* The frame doesn't clip, or it would clip the completion list too: these round its corners instead. */
 .cm-editor.editors-code .cm-scroller {
-    max-block-size: 600px;
+    max-block-size: var(--editors-code-max-height);
     overflow: auto;
     border-radius: inherit;
     font-family: var(--editors-code-font);

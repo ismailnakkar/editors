@@ -5,7 +5,8 @@
 
 import type {Editor} from '@tiptap/core';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {richTextEditor, type RichTextOptions} from '../../src/rich-text/index.js';
+import {type Labels, richTextEditor, type RichTextOptions} from '../../src/rich-text/index.js';
+import {LABELS} from './labels.js';
 
 /** What the editor writes for every format: the toolbar's, then those only a stored body or a paste brings. */
 const EDITOR_BODY = '<p><strong>Bold</strong> and <em>italic</em>, '
@@ -48,7 +49,7 @@ interface Field {
 type Answer = string | ((message?: string, value?: string) => string | null);
 
 /** One field in a form, as an app's page holds it. */
-function mount(value: string, attributes = '', options?: RichTextOptions): Field {
+function mount(value: string, attributes = '', options: RichTextOptions = {labels: LABELS}): Field {
     document.body.innerHTML = '<form><label for="content">Content</label>'
         + `<textarea name="content" id="content"${attributes}></textarea></form>`;
 
@@ -142,7 +143,7 @@ function answerPrompt(answer: Answer): string[] {
 }
 
 /** Selects all of `body` and answers the Link button's prompt with `answer`. */
-function linkAll(answer: Answer, body = '<p>help</p>', options?: RichTextOptions): Field & {alerts: string[]} {
+function linkAll(answer: Answer, body = '<p>help</p>', options: RichTextOptions = {labels: LABELS}): Field & {alerts: string[]} {
     const field = mount(body, '', options);
     const alerts = answerPrompt(answer);
 
@@ -161,7 +162,7 @@ describe('the fields', () => {
             + '</form>';
 
         const fields = Array.from(document.querySelectorAll('textarea'));
-        const [en, fr, ar] = fields.map((field) => richTextEditor(field)) as [Editor, Editor, Editor];
+        const [en, fr, ar] = fields.map((field) => richTextEditor(field, {labels: LABELS})) as [Editor, Editor, Editor];
 
         editors.push(en, fr, ar);
 
@@ -209,7 +210,7 @@ describe('the fields', () => {
 
         textarea.focus();
 
-        const editor = richTextEditor(textarea);
+        const editor = richTextEditor(textarea, {labels: LABELS});
         editors.push(editor);
 
         expect(document.activeElement).toBe(editor.view.dom);
@@ -226,7 +227,7 @@ describe('the fields', () => {
 
         textarea.focus();
 
-        const editor = richTextEditor(textarea);
+        const editor = richTextEditor(textarea, {labels: LABELS});
         editors.push(editor);
 
         expect(editor.isEditable).toBe(false);
@@ -241,7 +242,7 @@ describe('the fields', () => {
         const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
 
         title.focus();
-        editors.push(richTextEditor(document.querySelector('textarea')!));
+        editors.push(richTextEditor(document.querySelector('textarea')!, {labels: LABELS}));
 
         expect(document.activeElement).toBe(title);
         expect(scroll).not.toHaveBeenCalled();
@@ -310,7 +311,7 @@ describe('the fields', () => {
             + '<span class="sr-only">(required)</span><textarea name="content">&lt;p&gt;Hello&lt;/p&gt;</textarea></label></form>';
 
         const label = document.querySelector('label')!;
-        const editor = richTextEditor(document.querySelector('textarea')!);
+        const editor = richTextEditor(document.querySelector('textarea')!, {labels: LABELS});
         editors.push(editor);
         const focus = vi.spyOn(editor.view, 'focus');
 
@@ -474,26 +475,47 @@ describe('the toolbar', () => {
         expect(button('Bold').getAttribute('aria-pressed')).toBe('false');
     });
 
-    it('words its buttons and link dialog with the labels it is given, English for the rest', () => {
-        const {button, alerts} = linkAll('javascript:alert(1)', '<p>aide</p>', {
-            labels: {toolbar: 'Mise en forme', bold: 'Gras', linkPrompt: 'Adresse du lien', linkRefused: 'Lien refusé'},
+    it('words its toolbar, buttons and link dialog with the labels it is given', () => {
+        const {editor, button} = mount('<p>aide</p>', '', {
+            labels: {
+                toolbar: 'Mise en forme',
+                bold: 'Gras',
+                italic: 'Italique',
+                orderedList: 'Liste numérotée',
+                bulletList: 'Liste à puces',
+                link: 'Lien',
+                clearFormatting: 'Effacer la mise en forme',
+                linkPrompt: 'Adresse du lien',
+                linkRefused: 'Lien refusé',
+            },
         });
+        const alerts = answerPrompt('javascript:alert(1)');
 
-        expect(document.querySelector('.editors-rich-toolbar')!.getAttribute('aria-label')).toBe('Mise en forme');
-        expect(button('Gras').title).toBe('Gras');
-        expect(button('Italic')).not.toBeNull();
+        editor.commands.selectAll();
+        button('Lien').click();
+
+        const bar = document.querySelector('.editors-rich-toolbar')!;
+
+        expect(bar.getAttribute('aria-label')).toBe('Mise en forme');
+        expect(Array.from(bar.querySelectorAll('button'), ({title}) => title))
+            .toEqual(['Gras', 'Italique', 'Liste numérotée', 'Liste à puces', 'Lien', 'Effacer la mise en forme']);
         expect(window.prompt).toHaveBeenCalledWith('Adresse du lien', '');
         expect(alerts).toEqual(['Lien refusé']);
     });
 
-    it('keeps the English for a label left undefined, as a missing translation is', () => {
-        const {button, alerts} = linkAll('javascript:alert(1)', '<p>aide</p>', {
-            labels: {bold: undefined, linkPrompt: undefined, linkRefused: null},
-        });
+    it('refuses wording that lacks a label or leaves one empty, and leaves the textarea in place', () => {
+        // As wording read from a lang file can be: typed only by a cast.
+        const labels = {...LABELS, bold: undefined, linkPrompt: ' ', linkRefused: null} as unknown as Labels;
 
-        expect(button('Bold').title).toBe('Bold');
-        expect(vi.mocked(window.prompt).mock.calls[0]![0]).toMatch(/^Link address/);
-        expect(alerts[0]).toMatch(/^This address can't be kept as a link/);
+        document.body.innerHTML = '<form><label for="content">Content</label>'
+            + '<textarea id="content" name="content"></textarea></form>';
+
+        const textarea = document.querySelector('textarea')!;
+
+        expect(() => richTextEditor(textarea, {labels}))
+            .toThrow(new TypeError('richTextEditor() needs every label; missing or empty: bold, linkPrompt, linkRefused.'));
+        expect(textarea.hidden).toBe(false);
+        expect(document.querySelector('.editors-rich')).toBeNull();
     });
 });
 

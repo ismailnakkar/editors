@@ -1,6 +1,6 @@
 {
     "name": "@ismailnakkar/editors",
-    "version": "1.2.0",
+    "version": "2.0.0",
     "description": "A CodeMirror HTML editor and a Tiptap rich-text editor that take a textarea's place, while the textarea stays the posted field.",
     "keywords": [
         "editor",

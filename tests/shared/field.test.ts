@@ -9,6 +9,7 @@ import type {Editor} from '@tiptap/core';
 import {codeEditor} from '../../src/code/index.js';
 import {richTextEditor} from '../../src/rich-text/index.js';
 import {proxyFocus, takeOver, textboxAttributes, textId} from '../../src/shared/field.js';
+import {LABELS} from '../rich-text/labels.js';
 
 const editors: (EditorView | Editor)[] = [];
 
@@ -46,7 +47,7 @@ const ENGINES: {name: string, make: (textarea: HTMLTextAreaElement) => Engine}[]
     {
         name: 'rich-text',
         make(textarea) {
-            const editor = richTextEditor(textarea);
+            const editor = richTextEditor(textarea, {labels: LABELS});
 
             editors.push(editor);
 

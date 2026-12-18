@@ -105,12 +105,16 @@ middleware). The first editor on a page sets it for every editor after.
 ## Rich-text editor
 
 ```blade
-<label for="content">Content</label>
-<textarea id="content" name="content" data-rich-text-editor>{{ old('content', $post->content) }}</textarea>
+<form method="POST" action="{{ route('posts.update', $post) }}" data-rich-text-labels="{{ json_encode(__('editor')) }}">
+    @csrf
+    <label for="content">Content</label>
+    <textarea id="content" name="content" data-rich-text-editor>{{ old('content', $post->content) }}</textarea>
+</form>
 ```
 
-Tiptap weighs a few hundred kB, so load the editor only on pages that have a field. Pass your app's wording as
-`labels`:
+Tiptap weighs a few hundred kB, so load the editor only on pages that have a field. The package holds no wording:
+pass your app's as `labels`, every one of them (see [Labels](#labels)). Here the form carries the app's
+`lang/{locale}/editor.php` as JSON in a `data-*` attribute, which Blade escapes, so the page needs no `<script>` body:
 
 ```js
 const fields = document.querySelectorAll('textarea[data-rich-text-editor]');
@@ -118,8 +122,9 @@ const fields = document.querySelectorAll('textarea[data-rich-text-editor]');
 if (fields.length > 0) {
     import('@ismailnakkar/editors/rich-text/style.css');
     const {richTextEditor} = await import('@ismailnakkar/editors/rich-text');
+    const labels = JSON.parse(document.querySelector('[data-rich-text-labels]').dataset.richTextLabels);
 
-    fields.forEach((field) => richTextEditor(field, {labels: {bold: 'Gras', italic: 'Italique'}}));
+    fields.forEach((field) => richTextEditor(field, {labels}));
 }
 ```
 
@@ -127,27 +132,28 @@ An empty editor posts an empty string.
 
 | Name | What it is |
 | --- | --- |
-| `richTextEditor(textarea, options?)` | Puts the editor in the textarea's place and returns Tiptap's `Editor`. To change the content from a script, use `editor.commands.setContent(html)`: a value set on the textarea is overwritten on submit. |
-| `options` | A `RichTextOptions`. Its one key, `labels`, holds the app's wording, merged over the English defaults; see [Labels](#labels). |
+| `richTextEditor(textarea, options)` | Puts the editor in the textarea's place and returns Tiptap's `Editor`. To change the content from a script, use `editor.commands.setContent(html)`: a value set on the textarea is overwritten on submit. |
+| `options` | A `RichTextOptions`. Its one key, `labels`, holds the app's wording; see [Labels](#labels). |
 | `RichTextOptions` | The type of `options`. |
 | `Labels` | The type of the full set of labels. |
 | `@ismailnakkar/editors/rich-text/style.css` | The stylesheet. |
 
 ### Labels
 
-`labels` is merged over these English defaults. A label left out, `undefined` or `null` keeps its default.
+Every label is required. One missing, not a string or blank throws a `TypeError` naming each such label, before the
+editor is made, so the textarea stays in place.
 
-| Label | Default | Used for |
+| Label | Used for | Example |
 | --- | --- | --- |
-| `toolbar` | Formatting | The toolbar's `aria-label` |
-| `bold` | Bold | Each button's `aria-label` and `title` |
-| `italic` | Italic | |
-| `orderedList` | Numbered list | |
-| `bulletList` | Bulleted list | |
-| `link` | Link | |
-| `clearFormatting` | Clear formatting | |
-| `linkPrompt` | Link address: http://, https://, mailto: or a path on this site. Leave it empty to remove the link. | The Link button's `window.prompt` |
-| `linkRefused` | This address can't be kept as a link. Start it with http://, https://, mailto: or /. | The `window.alert` when an address is refused |
+| `toolbar` | The toolbar's `aria-label` | Formatting |
+| `bold` | Each button's `aria-label` and `title` | Bold |
+| `italic` | | Italic |
+| `orderedList` | | Numbered list |
+| `bulletList` | | Bulleted list |
+| `link` | | Link |
+| `clearFormatting` | | Clear formatting |
+| `linkPrompt` | The Link button's `window.prompt` | Link address: http://, https://, mailto: or a path on this site. Leave it empty to remove the link. |
+| `linkRefused` | The `window.alert` when an address is refused | This address can't be kept as a link. Start it with http://, https://, mailto: or /. |
 
 ### The HTML it writes
 
@@ -182,15 +188,15 @@ stylesheet may load last.
 | `--editors-disabled-opacity` | `.6` | A disabled editor and disabled toolbar buttons | Both |
 | `--editors-code-font` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` | The code | Code |
 | `--editors-code-min-height` | `16em` | The code area's minimum height | Code |
+| `--editors-code-max-height` | `600px` | The code area's height before it scrolls | Code |
 | `--editors-rich-min-height` | `12rem` | The text | Rich text |
 | `--editors-rich-toolbar-background` | `#f8f9fa` | The toolbar | Rich text |
 | `--editors-rich-pressed-background` | `#dbe4ff` | A pressed button | Rich text |
 
-The code area scrolls past `600px`, and its colours are CodeMirror's One Dark theme. For anything else, target
-`.editors-code` (the class on CodeMirror's `.cm-editor`), or `.editors-rich` (the rich-text frame),
-`.editors-rich-toolbar`, `.editors-rich-button` and `.editors-rich-content` (the text). The stylesheets use logical
-properties only, so a right-to-left field mirrors, and rich-text lists keep the browser's markers under a host reset
-that removes them.
+The code area's colours are CodeMirror's One Dark theme. For anything else, target `.editors-code` (the class on
+CodeMirror's `.cm-editor`), or `.editors-rich` (the rich-text frame), `.editors-rich-toolbar`, `.editors-rich-button`
+and `.editors-rich-content` (the text). The stylesheets use logical properties only, so a right-to-left field mirrors,
+and rich-text lists keep the browser's markers under a host reset that removes them.
 
 ## Accessibility
 
@@ -219,6 +225,18 @@ drive its Link button, stub `window.prompt` and `window.alert`.
 into `dist`.
 
 ## Upgrading
+
+### From 1.2
+
+Require `^2.0.0`.
+
+- `richTextEditor(textarea, options)` takes the app's wording, every label of it: the package has no English defaults
+  any more. `options` and its `labels` are required, `Labels` is the full set, and a label missing, not a string or
+  blank throws a `TypeError` naming it, before the editor is made. An app that passed no `labels`, or only some, passes
+  all nine now, from its own lang files; the [Labels](#labels) table's examples are the 1.x English defaults, word for
+  word, to copy into an English lang file.
+- New: `--editors-code-max-height` (default `600px`, the height the code area scrolled past before) sets how tall the
+  code area grows before it scrolls. Nothing to change to keep it.
 
 ### From 1.1
 

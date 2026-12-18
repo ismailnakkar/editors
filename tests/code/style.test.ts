@@ -36,6 +36,7 @@ describe('code/style.css', () => {
             '--editors-disabled-opacity',
             '--editors-code-font',
             '--editors-code-min-height',
+            '--editors-code-max-height',
         ]);
     });
 
