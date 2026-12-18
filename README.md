@@ -25,8 +25,8 @@ app that uses one editor never downloads the other's engine. Type declarations a
 
 | Editor | Peers |
 | --- | --- |
-| Code | `codemirror` (`^6.0.2`), `@codemirror/lang-html` (`^6.4.12`), `@codemirror/state` (`^6.0.0`), `@codemirror/theme-one-dark` (`^6.1.3`) |
-| Rich text | `@tiptap/core`, `@tiptap/pm` and `@tiptap/starter-kit` (`^3.33.0`) |
+| Code | `codemirror`, `@codemirror/lang-html`, `@codemirror/state`, `@codemirror/theme-one-dark` |
+| Rich text | `@tiptap/core`, `@tiptap/pm` and `@tiptap/starter-kit` |
 
 ```bash
 # Code
@@ -36,8 +36,7 @@ npm i codemirror @codemirror/lang-html @codemirror/state @codemirror/theme-one-d
 npm i @tiptap/core @tiptap/pm @tiptap/starter-kit
 ```
 
-On the server, clean what the rich-text editor posts with laravel-safe-html (`^0.3.0`), whose policy the editor
-mirrors:
+On the server, clean what the rich-text editor posts with laravel-safe-html, whose policy the editor mirrors:
 
 ```bash
 composer require ismailnakkar/laravel-safe-html
